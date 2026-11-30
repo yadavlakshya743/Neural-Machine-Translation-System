@@ -46,7 +46,9 @@ The **Neural Machine Translation & Localization Platform** is a full-stack Gener
 
 Unlike wrapper projects that simply call commercial translation APIs (e.g., Google Translate or OpenAI), this project designs, implements, trains, tunes, evaluates, and deploys a **from-scratch PyTorch Transformer Encoder-Decoder**. The model is trained on the official **IIT Bombay English-Hindi Parallel Corpus** and strictly evaluated against the isolated official test split.
 
-The machine learning core is packaged alongside a high-throughput **FastAPI** asynchronous inference engine and served to an interactive **React + Tailwind CSS** localization workspace equipped with translation memory, decoding strategy tuners, and live evaluation analytics.
+The machine learning core is packaged alongside a high-throughput **FastAPI** asynchronous inference engine and served to an interactive **React + Tailwind CSS** localization workspace with login, per-user translation history, decoding controls and an evaluation dashboard.
+
+**Live demo:** https://nmt-translator.onrender.com (free tier: the first request after 15 idle minutes takes about a minute to wake the server).
 
 ---
 
@@ -58,7 +60,7 @@ The machine learning core is packaged alongside a high-throughput **FastAPI** as
 - **Advanced Decoding Strategies**: Dual decoding runtime offering deterministic **Greedy Search** for high throughput and **Beam Search with Length Normalization** for optimal translation fidelity.
 - **Rigorous Evaluation Framework**: Objective tracking of **SacreBLEU** and **chrF++** scores benchmarked across training checkpoints.
 - **Production REST API**: FastAPI server with automated schema validation, `/health` and `/ready` probes, structured error envelopes, and model metadata registration.
-- **Modern Localization UI**: Interactive dual-pane editor featuring real-time translation generation, parameter controls (temperature, beam size, length penalty), and user translation history.
+- **Modern Localization UI**: Interactive dual-pane editor featuring real-time translation generation, decoding controls (greedy / beam search, beam size), per-user translation history and an evaluation dashboard.
 
 ---
 
@@ -66,36 +68,33 @@ The machine learning core is packaged alongside a high-throughput **FastAPI** as
 
 ```mermaid
 flowchart TB
-    subgraph Data["1. Data & Preprocessing Pipeline"]
-        RawCorpus["IIT Bombay English-Hindi Corpus\n(1.6M+ Parallel Sentences)"]
-        Clean["Data Cleaning & Normalization\n(Devanagari Normalizer, Length Filtering)"]
-        Tokenizer["Subword Tokenizer\n(SentencePiece BPE: EN & HI Vocabs)"]
-        Splits["Official Split\nTrain | Dev | Test"]
-        RawCorpus --> Clean --> Tokenizer --> Splits
+    subgraph Data["1. Data pipeline (scripts/prepare_data.py)"]
+        Raw["IIT Bombay EN-HI corpus<br/>1,659,083 train pairs + official dev/test"]
+        Clean["Normalize, filter, dedupe,<br/>remove dev/test overlap"]
+        Tok["SentencePiece BPE<br/>16k EN + 16k HI"]
+        Raw --> Clean --> Tok
     end
-
-    subgraph ML["2. Custom Transformer NMT Engine"]
-        Encoder["Transformer Encoder\n(Multi-Head Self-Attention + FFN)"]
-        Decoder["Transformer Decoder\n(Masked Self-Attention + Cross-Attention)"]
-        Decoding["Decoding Engine\nGreedy Decoding | Beam Search (k=4)"]
-        Splits --> Encoder
-        Encoder --> Decoder --> Decoding
+    subgraph Train["2. Training (scripts/train.py, laptop GPU or Kaggle)"]
+        Model["Transformer encoder-decoder<br/>teacher forcing, label smoothing,<br/>warmup LR, mixed precision"]
+        Sel["best.pt chosen by dev BLEU"]
+        Eval["scripts/evaluate.py<br/>BLEU + chrF++ on official test"]
+        Tok --> Model --> Sel --> Eval
     end
-
-    subgraph Serving["3. Backend Serving Layer (FastAPI)"]
-        API["FastAPI REST Endpoints\nPOST /api/v1/translations\nGET /api/v1/health\nGET /api/v1/models/info"]
-        Registry["Model Registry & Checkpoint Manager"]
-        Decoding --> Registry --> API
+    subgraph Store["3. Model registry"]
+        HF["Hugging Face model repo<br/>best.pt + tokenizers + metrics<br/>serving.json = best run per direction"]
+        Sel -- publish_models.py --> HF
     end
-
-    subgraph UI["4. Frontend Workspace (React + Tailwind)"]
-        Workspace["Interactive Localization Studio"]
-        Controls["Decoding & Direction Controls (EN ↔ HI)"]
-        History["Translation History & Analytics"]
-        API <==> Workspace
-        Workspace --> Controls
-        Workspace --> History
+    subgraph App["4. Application (one Docker container on Render)"]
+        API["FastAPI /api/v1<br/>auth, translations, models,<br/>evaluations, health, ready"]
+        Inf["Translator: normalize, tokenize,<br/>encode, greedy/beam decode, detokenize"]
+        DB[("SQLite<br/>users + history")]
+        UI["React + Tailwind + Axios<br/>Login, Translate, History, Evaluation"]
+        HF -- downloaded at startup --> Inf
+        UI <--> API
+        API --> Inf
+        API --> DB
     end
+    GH["GitHub push to main"] -- auto-deploy --> App
 ```
 
 ---
@@ -147,10 +146,12 @@ Source Sequence (e.g. English)         Target Sequence (e.g. Hindi - shifted rig
 ```
 
 ### Key Architectural Specifications:
-- **Embedding Dimension ($d_{\text{model}}$)**: 512 (Baseline: 256 for rapid iteration)
-- **Feed-Forward Dimension ($d_{ff}$)**: 2048 (Baseline: 1024)
-- **Attention Heads ($h$)**: 8
-- **Encoder / Decoder Layers ($N$)**: 6 layers
+| | Trained & deployed (small) | Transformer-base (Kaggle config) |
+| :--- | :--- | :--- |
+| $d_{\text{model}}$ / $d_{ff}$ | 256 / 1024 | 512 / 2048 |
+| Heads / layers (enc + dec) | 4 / 4 + 4 | 8 / 6 + 6 |
+| Parameters | 15.6M (tied output embeddings) | ~60M |
+
 - **Dropout Rate**: 0.1
 - **Positional Encoding**: Fixed Sinusoidal ($PE_{(pos, 2i)} = \sin(pos / 10000^{2i/d_{model}})$)
 - **Label Smoothing**: $\epsilon = 0.1$ for cross-entropy regularization
@@ -160,17 +161,19 @@ Source Sequence (e.g. English)         Target Sequence (e.g. Hindi - shifted rig
 ## 5. Dataset & Preprocessing Pipeline
 
 The model is trained on the [IIT Bombay English-Hindi Parallel Corpus](https://www.cfilt.iitb.ac.in/iitb_parallel/):
-- **Raw Sentences**: ~1.6 million aligned parallel sentence pairs.
-- **Official Splits**:
-  - `train`: ~1,561,840 sentence pairs.
-  - `dev`: 520 sentence pairs (hyperparameter tuning).
-  - `test`: 2,507 sentence pairs (isolated benchmark evaluation).
+- **Official splits**: `train` 1,659,083 raw pairs; `dev` 520 pairs (model selection);
+  `test` 2,507 pairs (final evaluation only, never used for training decisions).
+- **After cleaning**: 62,795 pairs removed by length/ratio/empty filters, 229,200 duplicates
+  removed, 0 pairs overlapping dev/test → **1,367,088 training pairs**.
 
 ### Preprocessing Protocol:
-1. **Unicode & Devanagari Normalization**: Normalization with unicodedata (NFKC) and nukta/chandrabindu consolidation.
-2. **Noise Reduction**: Removal of HTML tags, control characters, empty pairs, and identical source/target pairs.
-3. **Length Constraints**: Filtering sentences where tokens $> 128$ or length ratio exceeds $1:2.5$.
-4. **Vocabulary & Subwords**: Unigram / BPE tokenization trained with target vocabulary sizes of 16,000 to 32,000 subwords per language.
+1. **Unicode normalization** (NFKC) for English and Hindi, whitespace cleanup.
+2. **Noise reduction**: HTML tags stripped; empty pairs and identical source/target pairs removed.
+3. **Length constraints**: pairs over 128 words or with a length ratio above 2.5 removed
+   (training split only; dev/test are kept intact). Subword sequences over 128 tokens are dropped at training time.
+4. **Deduplication and leakage control**: exact duplicate pairs removed; any training sentence
+   that also appears in dev/test removed.
+5. **Subwords**: SentencePiece BPE, 16,000 tokens per language (shared by both directions).
 
 ---
 
@@ -199,6 +202,20 @@ To reflect holistic translation quality, evaluation uses both n-gram precision (
 | **BLEU** | Hindi → English | $\ge 22.0$ | $\ge 28.0$ |
 | **chrF++** | Hindi → English | $\ge 50.0$ | $\ge 55.0$ |
 | **Baseline → Final Gain** | Both Directions | $\ge 10\%$ Relative Gain | $\ge 15\%$ Relative Gain |
+
+### Achieved results (official test set, 2,507 sentences, sacreBLEU 2.6)
+
+| Direction | Model | Greedy BLEU / chrF++ | Beam (k=4) BLEU / chrF++ |
+| :--- | :--- | :--- | :--- |
+| English → Hindi | small, 15.6M params, 10 epochs | 14.47 / 39.43 | **15.21 / 40.30** |
+| Hindi → English | small, 15.6M params, 10 epochs (early stopped) | 14.92 / 43.90 | **16.15 / 44.67** |
+| English → Hindi | first attempt (5k pairs, no warmup) | 0.0 / 0.0 | – |
+
+* Beam search improves over greedy by +0.7 (EN→HI) and +1.2 (HI→EN) BLEU.
+* The small model is below the PRD minimum targets (BLEU 20 / 22); the Transformer-base
+  configuration on Kaggle is the planned next step. Full analysis, learning curves and error
+  analysis: [experiments/evaluation_report.md](experiments/evaluation_report.md).
+* BLEU/chrF++ measure overlap with a single reference translation, not guaranteed meaning.
 
 ---
 
