@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { History, RefreshCw, AlertCircle } from 'lucide-react';
+import { History, AlertCircle } from 'lucide-react';
 import { api, errorMessage } from '../api';
 
 const PAGE = 20;
@@ -27,15 +27,10 @@ export default function HistoryView({ refreshKey }) {
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-2">
-          <History className="h-4 w-4 text-indigo-400" />
-          <h3 className="text-sm font-semibold text-slate-200">Your translation history</h3>
-          <span className="text-xs text-slate-500">({page.total} saved, visible only to you)</span>
-        </div>
-        <button onClick={load} className="text-xs text-slate-400 hover:text-white flex items-center space-x-1">
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /><span>Refresh</span>
-        </button>
+      <div className="flex items-center space-x-2">
+        <History className="h-4 w-4 text-indigo-400" />
+        <h3 className="text-sm font-semibold text-slate-200">Your translation history</h3>
+        <span className="text-xs text-slate-500">({page.total} saved, visible only to you)</span>
       </div>
 
       {error && <div className="flex items-center space-x-2 text-xs text-rose-300"><AlertCircle className="h-4 w-4" /><span>{error}</span></div>}
@@ -55,7 +50,6 @@ export default function HistoryView({ refreshKey }) {
                 {item.source_lang.toUpperCase()} → {item.target_lang.toUpperCase()}
               </span>
               <span className="font-mono">{item.decoding_strategy}{item.beam_size ? ` k=${item.beam_size}` : ''} · {item.latency_ms} ms</span>
-              <span className="font-mono truncate max-w-[220px]">{item.model_version}</span>
               <span>{item.created_at ? new Date(item.created_at).toLocaleString() : ''}</span>
             </div>
           </div>

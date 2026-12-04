@@ -12,7 +12,6 @@ export default function Translate({ ready, onTranslated }) {
   const [result, setResult] = useState(null);
   const [direction, setDirection] = useState('en-hi');
   const [strategy, setStrategy] = useState('beam_search');
-  const [beamSize, setBeamSize] = useState(4);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -34,7 +33,7 @@ export default function Translate({ ready, onTranslated }) {
     try {
       const { data } = await api.post('/translations', {
         source_text: sourceText, source_lang: src, target_lang: tgt,
-        decoding_strategy: strategy, beam_size: Number(beamSize), length_penalty: 0.6, max_length: 128,
+        decoding_strategy: strategy, beam_size: 4, length_penalty: 0.6, max_length: 128,
       });
       setResult(data);
       onTranslated?.();
@@ -72,15 +71,6 @@ export default function Translate({ ready, onTranslated }) {
               <option value="greedy">Greedy (fastest)</option>
             </select>
           </label>
-          {strategy === 'beam_search' && (
-            <label className="flex items-center space-x-2">
-              <span className="text-slate-400">Beam size</span>
-              <select value={beamSize} onChange={(e) => setBeamSize(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-slate-200">
-                {[2, 4, 6, 8].map((k) => <option key={k} value={k}>{k}</option>)}
-              </select>
-            </label>
-          )}
         </div>
       </div>
 
@@ -131,11 +121,10 @@ export default function Translate({ ready, onTranslated }) {
               <span className="text-slate-500 italic font-sans">The model-generated translation appears here.</span>
             )}
           </div>
-          <div className="p-4 border-t border-slate-800 bg-slate-950/30 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-400">
+          <div className="p-4 border-t border-slate-800 bg-slate-950/30 grid grid-cols-3 gap-2 text-[11px] text-slate-400">
             <span>Model <strong className="block text-slate-200 font-mono truncate">{result?.model_version ?? '—'}</strong></span>
             <span>Decoding <strong className="block text-slate-200 font-mono">{result ? `${result.decoding_strategy}${result.beam_size ? ` k=${result.beam_size}` : ''}` : '—'}</strong></span>
             <span>Latency <strong className="block text-slate-200 font-mono">{result ? `${result.latency_ms} ms` : '—'}</strong></span>
-            <span>Tokens <strong className="block text-slate-200 font-mono">{result?.tokens_generated ?? '—'}</strong></span>
           </div>
         </div>
       </div>

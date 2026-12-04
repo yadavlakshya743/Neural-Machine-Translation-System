@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, Cpu, Database, RefreshCw, AlertCircle } from 'lucide-react';
+import { BarChart3, Cpu, Database, AlertCircle } from 'lucide-react';
 import { api, errorMessage } from '../api';
 import LineChart, { SERIES_COLORS } from './LineChart';
 
@@ -9,19 +9,14 @@ export default function Dashboard() {
   const [data, setData] = useState(null);
   const [models, setModels] = useState(null);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
 
   const load = async () => {
-    setLoading(true);
-    setError('');
     try {
       const [ev, m] = await Promise.all([api.get('/evaluations'), api.get('/models/active')]);
       setData(ev.data);
       setModels(m.data);
     } catch (err) {
       setError(errorMessage(err));
-    } finally {
-      setLoading(false);
     }
   };
   useEffect(() => { load(); }, []);
@@ -41,14 +36,9 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-2">
-          <BarChart3 className="h-4 w-4 text-indigo-400" />
-          <h2 className="text-sm font-semibold text-slate-200">Experiments & evaluation</h2>
-        </div>
-        <button onClick={load} className="text-xs text-slate-400 hover:text-white flex items-center space-x-1">
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /><span>Refresh</span>
-        </button>
+      <div className="flex items-center space-x-2">
+        <BarChart3 className="h-4 w-4 text-indigo-400" />
+        <h2 className="text-sm font-semibold text-slate-200">Experiments & evaluation</h2>
       </div>
       {error && <div className="flex items-center space-x-2 text-xs text-rose-300"><AlertCircle className="h-4 w-4" /><span>{error}</span></div>}
 
@@ -64,7 +54,6 @@ export default function Dashboard() {
                 {m.parameters?.toLocaleString()} parameters · d_model {m.d_model} · {m.n_heads} heads · {m.n_encoder_layers}+{m.n_decoder_layers} layers · d_ff {m.d_ff}
               </div>
               <div className="text-slate-400">Vocab {m.src_vocab_size?.toLocaleString()} / {m.tgt_vocab_size?.toLocaleString()} · trained on {m.train_pairs?.toLocaleString()} pairs · {m.trained_epochs ?? '—'} epochs · best dev BLEU <strong className="text-slate-200">{fmt(m.best_dev_bleu)}</strong></div>
-              <div className="text-slate-500 font-mono truncate" title={m.tokenizer_sha256?.src}>tokenizer sha256 {m.tokenizer_sha256?.src?.slice(0, 12)}… · {m.device}</div>
             </div>
           ))}
           {models?.missing_directions?.map((d) => (
@@ -147,7 +136,6 @@ export default function Dashboard() {
                   ))}
                 </div>
               </details>
-              <p className="text-[10px] text-slate-500 font-mono break-all">{r.evaluations[0]?.bleu_signature}</p>
             </div>
           )}
         </section>
