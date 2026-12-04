@@ -125,7 +125,6 @@ def main():
           md_table(["Run", "Direction", "Model", "Epochs", "Train time", "Best dev BLEU",
                     "Test BLEU / chrF++ (greedy)", "Test BLEU / chrF++ (beam k=4)"], rows), ""]
 
-    targets = {"en-hi": (20, 45), "hi-en": (22, 50)}
     L += ["PRD minimum targets: EN→HI BLEU ≥ 20, chrF++ ≥ 45; HI→EN BLEU ≥ 22, chrF++ ≥ 50.", ""]
 
     # ---- Per run details

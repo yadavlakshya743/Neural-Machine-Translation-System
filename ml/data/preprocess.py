@@ -8,8 +8,6 @@ from typing import Tuple, Optional
 class TextPreprocessor:
     """Preprocesses English and Hindi sentences for Neural Machine Translation."""
 
-    # Devanagari Unicode range: \u0900-\u097F
-    DEV_RANGE = re.compile(r"[\u0900-\u097F]")
     MULTIPLE_SPACES = re.compile(r"\s+")
     HTML_TAGS = re.compile(r"<[^>]+>")
 

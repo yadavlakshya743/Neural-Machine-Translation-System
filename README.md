@@ -240,11 +240,14 @@ Neural-Machine-Translation-System/
 │   ├── make_report.py             experiments/evaluation_report.md (comparisons + error analysis)
 │   ├── training_status.py         progress of every run; prints DONE when training has finished
 │   ├── train_baseline_local.ps1   train + evaluate both directions on a local GPU (Windows)
+│   ├── publish_models.py          upload trained runs to the Hugging Face model repo
+│   ├── fetch_models.py            download them when the server starts
 │   └── make_kaggle_bundle.py      zip the code for a Kaggle dataset
 ├── experiments/train_kaggle.ipynb Kaggle notebook: Transformer-base, both directions on T4 x2
 ├── models/<run>/                  best.pt, last.pt, metrics.json, config.yaml, tokenizers, eval reports
 ├── backend/app/                   FastAPI: auth (JWT), SQLite history, models, evaluations, health
-└── frontend/src/                  React + Tailwind + Axios: login, translate, history, evaluation dashboard
+├── frontend/src/                  React + Tailwind + Axios: login, translate, history, evaluation dashboard
+└── deploy/                        Dockerfile.web + pinned serving requirements (used by render.yaml)
 ```
 
 ---

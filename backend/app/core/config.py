@@ -11,11 +11,6 @@ class Settings(BaseSettings):
     VERSION: str = "1.1.0"
     API_V1_STR: str = "/api/v1"
 
-    # Server configuration
-    API_HOST: str = "0.0.0.0"
-    API_PORT: int = 8000
-    DEBUG: bool = False
-
     # Trained checkpoints, one per direction (written by scripts/train.py). The tokenizer
     # files saved next to each checkpoint are used automatically.
     MODEL_CHECKPOINT_PATH: str = "models/transformer_small_en-hi/best.pt"   # en -> hi
@@ -25,7 +20,6 @@ class Settings(BaseSettings):
     DEVICE: str = "cpu"                     # 'cuda' only if no training job is using the GPU
 
     # Decoding defaults and request bounds
-    DEFAULT_DECODING_STRATEGY: str = "beam_search"
     DEFAULT_BEAM_SIZE: int = 4
     DEFAULT_LENGTH_PENALTY: float = 0.6
     MAX_GEN_LENGTH: int = 128

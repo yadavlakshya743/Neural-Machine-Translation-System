@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Upload the latest trained checkpoints to a Hugging Face model repo and restart the Space.
+"""Upload the latest trained checkpoints to a Hugging Face model repo.
 
 Run this whenever training has produced a better model (it is safe while training runs):
 
-    python scripts/publish_models.py --repo <user>/nmt-en-hi-models --space <user>/nmt-translator
+    python scripts/publish_models.py --repo <user>/nmt-en-hi-models
 
 For each direction the run with the highest best dev BLEU is selected and written to
 serving.json, which the deployed backend uses to decide which checkpoint to serve.
+Restart the Render service afterwards so it downloads the new models.
 Requires a one-time `hf auth login` (or HF_TOKEN in the environment).
 """
 
@@ -45,7 +46,7 @@ def discover_runs(models_dir):
     return runs
 
 
-def publish(repo, space=None, models_dir=None, private=False):
+def publish(repo, models_dir=None, private=False):
     from huggingface_hub import HfApi
 
     models_dir = models_dir or os.path.join(ROOT, "models")
@@ -83,19 +84,15 @@ def publish(repo, space=None, models_dir=None, private=False):
     for r in runs:
         mark = "  <- serving" if serving.get(r["direction"]) == f"{r['name']}/best.pt" else ""
         print(f"    {r['name']:<28} {r['direction']}  epochs {r['epochs']:<3} dev BLEU {r['best']}  [{r['status']}]{mark}")
-    if space:
-        api.restart_space(space)
-        print(f"[+] Restarted Space {space}; it downloads the new models on startup (~1-2 min).")
     return serving
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--repo", required=True, help="Model repo id, e.g. username/nmt-en-hi-models")
-    p.add_argument("--space", default=None, help="Space id to restart afterwards, e.g. username/nmt-translator")
-    p.add_argument("--private", action="store_true", help="Private model repo (then the Space needs an HF_TOKEN secret)")
+    p.add_argument("--private", action="store_true", help="Private model repo (then the server needs an HF_TOKEN secret)")
     args = p.parse_args()
-    publish(args.repo, args.space, private=args.private)
+    publish(args.repo, private=args.private)
 
 
 if __name__ == "__main__":

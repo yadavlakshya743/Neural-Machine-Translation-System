@@ -11,31 +11,6 @@ from torch.utils.data import Dataset, Sampler
 from ml.tokenization.tokenizer import SubwordTokenizer
 
 
-class TranslationDataset(Dataset):
-    """Dataset for parallel bilingual sentences, tokenized on the fly (fine for small sets)."""
-
-    def __init__(
-        self,
-        src_sentences: List[str],
-        tgt_sentences: List[str],
-        src_tokenizer: SubwordTokenizer,
-        tgt_tokenizer: SubwordTokenizer,
-    ):
-        assert len(src_sentences) == len(tgt_sentences), "Source and target sizes must match."
-        self.src_sentences = src_sentences
-        self.tgt_sentences = tgt_sentences
-        self.src_tokenizer = src_tokenizer
-        self.tgt_tokenizer = tgt_tokenizer
-
-    def __len__(self) -> int:
-        return len(self.src_sentences)
-
-    def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor]:
-        src_ids = self.src_tokenizer.encode(self.src_sentences[idx], add_special_tokens=True)
-        tgt_ids = self.tgt_tokenizer.encode(self.tgt_sentences[idx], add_special_tokens=True)
-        return torch.tensor(src_ids, dtype=torch.long), torch.tensor(tgt_ids, dtype=torch.long)
-
-
 class EncodedCorpus:
     """Pre-tokenized parallel corpus stored as flat int32 arrays plus offsets.
 

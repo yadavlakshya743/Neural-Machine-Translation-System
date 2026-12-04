@@ -28,10 +28,6 @@ class TranslationService:
         self.device = "cpu"
         self.load_errors: Dict[str, str] = {}
 
-    @property
-    def is_ready(self) -> bool:
-        return bool(self.translators)
-
     def checkpoint_paths(self) -> Dict[str, str]:
         """Checkpoint per direction. models/serving.json (written by scripts/publish_models.py)
         overrides the .env paths, so a newer model can be served without a config change."""

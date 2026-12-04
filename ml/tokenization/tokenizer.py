@@ -17,11 +17,6 @@ def file_sha256(path: str) -> str:
 class SubwordTokenizer:
     """Wrapper for SentencePiece/BPE tokenizers with special token handling."""
 
-    PAD_TOKEN = "<pad>"
-    SOS_TOKEN = "<sos>"
-    EOS_TOKEN = "<eos>"
-    UNK_TOKEN = "<unk>"
-
     PAD_ID = 0
     SOS_ID = 1
     EOS_ID = 2
